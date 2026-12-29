@@ -4,2025 +4,276 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>KeyJoy — Playful Typing Game</title>
-  <meta name="description" content="A joyful, musical keyboard typing game with floating word balloons, timed sprints, home row drills, confetti bursts, and live on-screen keyboard." />
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
-    :root {
-      --background: #f4f7fb;
-      --content: #eef2f7;
-      --card: #ffffff;
-      --card-border: #e5eaf1;
-      --border: #d7dfe9;
-      --foreground: #142033;
-      --muted-foreground: #5a6a82;
-      --primary: #f97316;
-      --primary-foreground: #ffffff;
-      --link: #0284c7;
-      --success: #059669;
-      --warning: #d97706;
-      --error: #e11d48;
+    :root { --bg:#f4f7fb; --card:#fff; --soft:#eef2f7; --bd:#d7dfe9; --fg:#142033; --mut:#5a6a82; --pri:#f97316; --ok:#059669; --err:#e11d48; }
+    @media (prefers-color-scheme:dark) {
+      :root { --bg:#0d1926; --card:#132233; --soft:#1a2a3c; --bd:#2a4059; --fg:#f1f5f9; --mut:#94a3b8; --pri:#fb923c; --ok:#34d399; --err:#fb7185; }
     }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --background: #0d1926;
-        --content: #1a2a3c;
-        --card: #132233;
-        --card-border: #22354a;
-        --border: #2a4059;
-        --foreground: #f1f5f9;
-        --muted-foreground: #94a3b8;
-        --primary: #fb923c;
-        --primary-foreground: #1c1208;
-        --link: #38bdf8;
-        --success: #34d399;
-        --warning: #fbbf24;
-        --error: #fb7185;
-      }
-    }
-
-    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
-    body {
-      margin: 0;
-      padding: 0;
-      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    }
-    .font-mono-type {
-      font-family: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-    }
-    .word-editorial {
-      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      letter-spacing: 0.005em;
-    }
-    .keycap {
-      transition: transform 65ms ease, box-shadow 65ms ease, background-color 110ms ease, border-color 110ms ease, color 110ms ease;
-      box-shadow: 0 3px 0 var(--border);
-    }
-    .keycap.pressed {
-      transform: translateY(2px);
-      box-shadow: 0 1px 0 var(--border);
-    }
-    .keycap.target {
-      animation: targetPulse 1.15s ease-in-out infinite;
-    }
-    @keyframes targetPulse {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-2px); }
-    }
-    @keyframes popIn {
-      0% { opacity: 0; transform: scale(0.92) translateY(8px); }
-      100% { opacity: 1; transform: scale(1) translateY(0); }
-    }
-    @keyframes floatSoft {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-5px); }
-    }
-    .animate-pop-in { animation: popIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-    .animate-float-soft { animation: floatSoft 3.2s ease-in-out infinite; }
-    .caret-blink {
-      animation: caretBlink 0.9s steps(1) infinite;
-    }
-    @keyframes caretBlink {
-      0%, 55% { opacity: 1; }
-      56%, 100% { opacity: 0.25; }
-    }
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    .finger-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 9999px;
-      opacity: 0.85;
-    }
-    .touch-btn:active { transform: translateY(1px) scale(0.98); }
-    .overlay-backdrop {
-      background-color: color-mix(in srgb, var(--card) 92%, transparent);
-    }
-    .buffer-pill-bg {
-      background-color: color-mix(in srgb, var(--card) 95%, transparent);
-    }
+    * { box-sizing:border-box; user-select:none; }
+    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--fg); display:flex; flex-direction:column; align-items:center; padding:14px; gap:10px; }
+    .wrap { width:100%; max-width:860px; display:flex; flex-direction:column; gap:10px; }
+    .bar, .stage, .kb { background:var(--card); border:1px solid var(--bd); border-radius:16px; padding:10px 14px; }
+    .bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+    .row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+    button { border:1px solid var(--bd); background:var(--soft); color:var(--fg); border-radius:10px; padding:6px 12px; font-weight:700; font-size:12px; cursor:pointer; }
+    button.act { background:var(--pri); color:#fff; border-color:var(--pri); }
+    .stat { font-size:13px; font-weight:700; }
+    .stat span { color:var(--mut); font-size:11px; margin-right:4px; }
+    .stage { position:relative; padding:0; overflow:hidden; min-height:320px; display:flex; flex-direction:column; justify-content:center; }
+    canvas { display:block; width:100%; height:320px; }
+    #ribbon { display:none; padding:28px; font-size:24px; line-height:1.7; font-weight:500; min-height:320px; }
+    .overlay { position:absolute; inset:0; background:rgba(19,34,51,0.88); color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:20px; gap:10px; }
+    .overlay.hide { display:none; }
+    .kb { display:flex; flex-direction:column; gap:5px; align-items:center; }
+    .krow { display:flex; gap:5px; }
+    .key { width:34px; height:32px; border-radius:7px; border:1px solid var(--bd); background:var(--soft); color:var(--fg); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; box-shadow:0 2px 0 var(--bd); transition:80ms; }
+    .key.wide { width:180px; }
+    .key.target { background:var(--pri); color:#fff; border-color:var(--pri); }
+    .key.bad { background:var(--err); color:#fff; border-color:var(--err); }
+    .key.down { transform:translateY(2px); box-shadow:none; }
   </style>
 </head>
-<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen flex flex-col">
-
-  <!-- Hidden input so mobile/touch users can optionally open the system keyboard -->
-  <input id="mobileInput" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
-    aria-label="Typing input"
-    class="sr-only" />
-
-  <!-- Top App Bar -->
-  <header class="w-full max-w-5xl mx-auto px-3 sm:px-5 pt-3 pb-2 flex flex-wrap items-center justify-between gap-2">
-    <div class="flex items-center gap-2.5 min-w-0">
-      <div class="w-9 h-9 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center text-lg font-extrabold shadow-sm shrink-0">
-        ♪
-      </div>
-      <div class="min-w-0">
-        <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-none text-[var(--foreground)]">KeyJoy</h1>
-        <p class="text-xs text-[var(--muted-foreground)] leading-tight mt-0.5 truncate">Playful typing studio</p>
-      </div>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <div class="row">
+      <strong style="font-size:17px">♪ KeyJoy</strong>
+      <button id="mArcade" class="act">🎈 Sky Pop</button>
+      <button id="mSprint">⚡ Sprint</button>
+      <button id="btnPack">🐾 Animals</button>
     </div>
-
-    <!-- Mode Switcher -->
-    <nav id="modeTabs" aria-label="Game modes" class="flex items-center gap-1 p-1 rounded-xl bg-[var(--card)] border border-[var(--border)] overflow-x-auto no-scrollbar max-w-full">
-      <button data-mode="arcade" id="tab-arcade" class="mode-tab px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors">
-        🎈 Sky Pop
-      </button>
-      <button data-mode="sprint" id="tab-sprint" class="mode-tab px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors">
-        ⚡ Sprint
-      </button>
-      <button data-mode="drill" id="tab-drill" class="mode-tab px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors">
-        🎹 Home Row
-      </button>
-    </nav>
-
-    <!-- Utility Controls -->
-    <div class="flex items-center gap-1.5">
-      <button id="btnSound" type="button" title="Toggle sound effects"
-        class="touch-btn px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--content)] transition-colors flex items-center gap-1.5">
-        <span id="soundIcon">🔊</span>
-        <span class="hidden sm:inline" id="soundLabel">Melodic</span>
-      </button>
-      <button id="btnPause" type="button" title="Pause / Resume (Esc)"
-        class="touch-btn px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--content)] transition-colors hidden">
-        <span id="pauseIcon">⏸</span>
-      </button>
-      <button id="btnKeyboardToggle" type="button" title="Show/hide on-screen keyboard"
-        class="touch-btn px-2.5 py-1.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--content)] transition-colors">
-        ⌨
-      </button>
+    <div class="row">
+      <div class="stat"><span>WPM</span><b id="sWpm">0</b></div>
+      <div class="stat"><span>ACC</span><b id="sAcc">100%</b></div>
+      <div class="stat"><span>COMBO</span><b id="sCombo" style="color:var(--pri)">0x</b></div>
+      <div class="stat"><span id="sExtraLbl">SCORE</span><b id="sExtra">0</b></div>
+      <div id="sHearts">❤️❤️❤️❤️❤️</div>
+      <button id="btnSound">🔊</button>
     </div>
-  </header>
+  </div>
 
-  <!-- Main Content -->
-  <main class="w-full max-w-5xl mx-auto px-3 sm:px-5 pb-4 flex-1 flex flex-col gap-3">
+  <div class="stage">
+    <canvas id="cv"></canvas>
+    <div id="ribbon"></div>
+    <div id="ov" class="overlay">
+      <h2 id="ovTitle" style="margin:0">Pop the Sky Balloons!</h2>
+      <p id="ovDesc" style="margin:0;max-width:420px;font-size:14px;opacity:.85">Type rising words to burst them into confetti. Press Enter or click Play!</p>
+      <button id="btnPlay" class="act" style="padding:10px 24px;font-size:14px">Play Now [Enter]</button>
+    </div>
+  </div>
 
-    <!-- Compact HUD + Difficulty Bar -->
-    <section class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-[var(--card)] border border-[var(--border)]">
-      <!-- Live Stats -->
-      <div class="flex flex-wrap items-center gap-3 sm:gap-5">
-        <div class="flex items-baseline gap-1.5">
-          <span class="text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wide">WPM</span>
-          <span id="statWpm" class="text-base sm:text-lg font-extrabold font-mono-type tabular-nums text-[var(--foreground)]">0</span>
-        </div>
-        <div class="flex items-baseline gap-1.5">
-          <span class="text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wide">Acc</span>
-          <span id="statAcc" class="text-base sm:text-lg font-extrabold font-mono-type tabular-nums text-[var(--foreground)]">100%</span>
-        </div>
-        <div class="flex items-baseline gap-1.5">
-          <span class="text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wide">Combo</span>
-          <span id="statCombo" class="text-base sm:text-lg font-extrabold font-mono-type tabular-nums text-[var(--primary)]">0x</span>
-        </div>
-        <div id="hudExtraScore" class="flex items-baseline gap-1.5">
-          <span class="text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wide">Score</span>
-          <span id="statScore" class="text-base sm:text-lg font-extrabold font-mono-type tabular-nums text-[var(--foreground)]">0</span>
-        </div>
-        <div id="hudTimerWrap" class="hidden items-baseline gap-1.5">
-          <span class="text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wide">Time</span>
-          <span id="statTimer" class="text-base sm:text-lg font-extrabold font-mono-type tabular-nums text-[var(--foreground)]">30s</span>
-        </div>
-        <div id="hudLevelWrap" class="flex items-baseline gap-1.5">
-          <span class="text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wide">Lvl</span>
-          <span id="statLevel" class="text-base sm:text-lg font-extrabold font-mono-type tabular-nums text-[var(--foreground)]">1</span>
-        </div>
-      </div>
+  <div class="kb" id="kb"></div>
+</div>
 
-      <!-- Hearts (Arcade) / Theme Cycle / Best -->
-      <div class="flex items-center gap-2 ml-auto">
-        <button id="btnThemeCycle" type="button" title="Switch word theme"
-          class="touch-btn px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] text-xs font-semibold text-[var(--foreground)] hover:opacity-90 transition-opacity whitespace-nowrap">
-          🐾 Animals
-        </button>
-        <div id="heartsDisplay" class="flex items-center gap-0.5 text-sm" aria-label="Lives remaining"></div>
-        <span id="bestBadge" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--content)] text-xs font-bold text-[var(--muted-foreground)] font-mono-type tabular-nums">
-          ★ <span id="statBest">0</span>
-        </span>
-      </div>
-    </section>
+<script>
+(() => {
+  const PACKS = {
+    animals: { label: "🐾 Animals", words: ["otter","panda","koala","tiger","zebra","dolphin","penguin","alpaca","fox","rabbit","turtle","falcon","parrot","toucan","cheetah","badger","meerkat","octopus","flamingo","firefly"], text: "a sleepy red panda curls inside a leafy branch while cheerful otters slide down the sunny riverbank" },
+    space:   { label: "🚀 Space",   words: ["comet","orbit","lunar","solar","nova","mars","venus","saturn","galaxy","nebula","cosmos","meteor","pulsar","rocket","eclipse","aurora","gravity","voyager","horizon","stardust"], text: "a bright silver comet arcs past saturn rings while the quiet spacecraft glides through starlight" },
+    food:    { label: "🍕 Food",    words: ["mango","ramen","pizza","waffle","taco","sushi","pasta","cookie","donut","gelato","matcha","chai","samosa","biryani","dosa","curry","naan","noodle","peach","honey"], text: "warm crispy samosas pair beautifully with spiced ginger chai on a cool breezy afternoon" },
+    gaming:  { label: "🎮 Gaming",  words: ["pixel","quest","combo","shield","portal","dragon","wizard","knight","archer","potion","trophy","level","bonus","turbo","arena","guild","loot","crown","mana","arcade"], text: "dodge the spinning laser shield dash through the glowing portal and grab the golden bonus trophy" },
+    code:    { label: "💻 Code",    words: ["const","async","await","return","export","import","filter","reduce","canvas","window","event","string","array","class","switch","while","yield","render","sprite","debug"], text: "clean functions stay short easy to read and simple to test whenever new features arrive" }
+  };
+  const PAL = ["#ff7e6b","#38bdf8","#34d399","#fbbf24","#fb923c","#f472b6"];
+  const NOTES = [261.6,293.6,329.6,392,440,523.3,587.3,659.3,784,880];
+  const ROWS = ["qwertyuiop","asdfghjkl;","zxcvbnm,./"," "];
+  const el = id => document.getElementById(id), cv = el("cv"), ctx = cv.getContext("2d");
+  const packKeys = Object.keys(PACKS);
 
-    <!-- Game Stage Card -->
-    <section id="stageCard" class="relative w-full rounded-3xl border border-[var(--border)] bg-[var(--card)] overflow-hidden shadow-sm flex-1 min-h-[310px] sm:min-h-[360px] flex flex-col">
+  let mode = "arcade", pack = "animals", running = false, sound = true, actx = null;
+  let score = 0, combo = 0, lives = 5, hits = 0, total = 0, t0 = 0, sprintLeft = 30;
+  let balloons = [], parts = [], lockId = null, buf = "", spawnT = 0.2, timerId = null;
+  let targetText = "", typedText = "", keys = {};
 
-      <!-- Sky Pop Canvas Stage -->
-      <div id="arcadeStage" class="relative w-full flex-1 min-h-[310px] sm:min-h-[360px]">
-        <canvas id="gameCanvas" class="block w-full h-full"></canvas>
+  function beep(freq, dur = 0.08, type = "triangle") {
+    if (!sound) return;
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === "suspended") actx.resume();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.08, actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
+    o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + dur);
+  }
 
-        <!-- Active typed buffer pill (bottom center of canvas) -->
-        <div id="arcadeBufferWrap" class="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1">
-          <div id="freezeChip" class="hidden px-2.5 py-0.5 rounded-full bg-[var(--card)] border border-[var(--border)] text-xs font-bold text-[var(--link)] shadow-sm">
-            ❄ Breeze Slow-Mo
-          </div>
-          <div id="arcadeBufferPill" class="px-4 py-1.5 rounded-2xl buffer-pill-bg border border-[var(--border)] shadow-sm min-w-[140px] text-center opacity-0 transition-opacity duration-150">
-            <span id="arcadeBufferText" class="word-editorial text-base sm:text-lg font-semibold text-[var(--foreground)]"></span>
-            <span class="inline-block w-0.5 h-4 align-middle bg-[var(--primary)] ml-0.5 caret-blink"></span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Sprint & Home Row Stage -->
-      <div id="textStage" class="hidden relative w-full flex-1 min-h-[310px] sm:min-h-[360px] p-5 sm:p-8 flex flex-col justify-center gap-5 bg-[var(--card)]">
-        <!-- Subtle progress bar at top of card -->
-        <div class="absolute top-0 left-0 right-0 h-1.5 bg-[var(--content)] overflow-hidden">
-          <div id="textProgressBar" class="h-full bg-[var(--primary)] transition-all duration-150" style="width: 0%"></div>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div id="drillSubtitle" class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
-            Flow Sprint • Type smoothly
-          </div>
-          <div id="streakPill" class="px-2.5 py-1 rounded-full bg-[var(--content)] text-xs font-bold text-[var(--foreground)] hidden">
-            ✨ On a roll!
-          </div>
-        </div>
-
-        <!-- Ribbon / Passage Display -->
-        <div id="wordRibbon" class="word-editorial text-2xl sm:text-[1.9rem] leading-[1.75] font-medium text-left break-words select-none min-h-[120px] flex flex-wrap content-start gap-x-2.5 gap-y-2"></div>
-
-        <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--card-border)] text-xs text-[var(--muted-foreground)]">
-          <span id="textHint">Just start typing on your keyboard • Press <kbd class="px-1.5 py-0.5 rounded bg-[var(--content)] border border-[var(--border)] font-mono-type text-[var(--foreground)]">Tab</kbd> for a fresh round</span>
-          <button id="btnTextRestart" type="button" class="touch-btn px-3 py-1.5 rounded-lg bg-[var(--content)] border border-[var(--border)] text-xs font-bold text-[var(--foreground)] hover:opacity-90">
-            ↻ New Words
-          </button>
-        </div>
-      </div>
-
-      <!-- Start / Menu Overlay -->
-      <div id="startOverlay" class="absolute inset-0 z-20 flex flex-col items-center justify-center p-5 sm:p-7 text-center overlay-backdrop backdrop-blur-sm">
-        <div class="animate-float-soft mb-2 text-4xl sm:text-5xl" id="overlayEmoji">🎈</div>
-        <h2 id="overlayTitle" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--foreground)]">Pop the Sky Balloons!</h2>
-        <p id="overlayDesc" class="text-sm text-[var(--muted-foreground)] max-w-md mt-1.5 leading-relaxed">
-          Type each rising word to pop it into confetti. Each key plays a pentatonic note—build a combo and catch golden star balloons!
-        </p>
-
-        <!-- Sub-options (Word Pack / Duration / Drill Lesson) -->
-        <div id="overlayOptions" class="mt-4 flex flex-wrap items-center justify-center gap-1.5 max-w-lg"></div>
-
-        <!-- Tip Pills -->
-        <div id="overlayTips" class="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs text-[var(--muted-foreground)]">
-          <span class="px-2.5 py-1 rounded-full bg-[var(--content)] border border-[var(--card-border)]">⭐ Gold = 2× points</span>
-          <span class="px-2.5 py-1 rounded-full bg-[var(--content)] border border-[var(--card-border)]">❄ Breeze = slow motion</span>
-          <span class="px-2.5 py-1 rounded-full bg-[var(--content)] border border-[var(--card-border)]">♥ Heart = +1 life</span>
-        </div>
-
-        <button id="btnStart" type="button"
-          class="touch-btn mt-5 px-7 py-3 rounded-2xl bg-[var(--primary)] text-[var(--primary-foreground)] text-sm sm:text-base font-extrabold shadow-md hover:opacity-95 transition-transform">
-          Play Now <span class="opacity-80 font-mono-type text-xs ml-1">[Enter]</span>
-        </button>
-      </div>
-
-      <!-- Pause Overlay -->
-      <div id="pauseOverlay" class="hidden absolute inset-0 z-20 flex flex-col items-center justify-center p-6 text-center overlay-backdrop backdrop-blur-sm">
-        <div class="text-4xl mb-2">☕</div>
-        <h2 class="text-2xl font-extrabold text-[var(--foreground)]">Take a Breather</h2>
-        <p class="text-sm text-[var(--muted-foreground)] mt-1">Your balloons are floating right where you left them.</p>
-        <div class="mt-5 flex items-center gap-2.5">
-          <button id="btnResume" type="button" class="touch-btn px-6 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-extrabold">
-            Resume
-          </button>
-          <button id="btnPauseMenu" type="button" class="touch-btn px-5 py-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)] text-sm font-bold text-[var(--foreground)]">
-            Menu
-          </button>
-        </div>
-      </div>
-
-      <!-- Round Summary / Joy Card Overlay -->
-      <div id="resultOverlay" class="hidden absolute inset-0 z-20 flex flex-col items-center justify-center p-5 sm:p-7 text-center overlay-backdrop backdrop-blur-sm overflow-y-auto">
-        <div class="animate-pop-in flex flex-col items-center max-w-md w-full">
-          <div id="resStars" class="text-3xl tracking-widest mb-1">⭐⭐⭐</div>
-          <h2 id="resTitle" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--foreground)]">Joyful Run!</h2>
-          <p id="resSub" class="text-xs sm:text-sm font-semibold text-[var(--primary)] mt-0.5 hidden">🎉 New Personal Best!</p>
-
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full mt-4">
-            <div class="p-2.5 rounded-2xl bg-[var(--content)] border border-[var(--card-border)]">
-              <div class="text-xs text-[var(--muted-foreground)] font-semibold">WPM</div>
-              <div id="resWpm" class="text-xl font-extrabold font-mono-type tabular-nums text-[var(--foreground)]">0</div>
-            </div>
-            <div class="p-2.5 rounded-2xl bg-[var(--content)] border border-[var(--card-border)]">
-              <div class="text-xs text-[var(--muted-foreground)] font-semibold">Accuracy</div>
-              <div id="resAcc" class="text-xl font-extrabold font-mono-type tabular-nums text-[var(--foreground)]">0%</div>
-            </div>
-            <div class="p-2.5 rounded-2xl bg-[var(--content)] border border-[var(--card-border)]">
-              <div class="text-xs text-[var(--muted-foreground)] font-semibold">Max Combo</div>
-              <div id="resCombo" class="text-xl font-extrabold font-mono-type tabular-nums text-[var(--primary)]">0x</div>
-            </div>
-            <div class="p-2.5 rounded-2xl bg-[var(--content)] border border-[var(--card-border)]">
-              <div class="text-xs text-[var(--muted-foreground)] font-semibold" id="resFourthLabel">Score</div>
-              <div id="resFourth" class="text-xl font-extrabold font-mono-type tabular-nums text-[var(--foreground)]">0</div>
-            </div>
-          </div>
-
-          <div id="trickyKeysWrap" class="mt-3.5 w-full flex flex-wrap items-center justify-center gap-1.5 text-xs"></div>
-
-          <div class="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-            <button id="btnPlayAgain" type="button" class="touch-btn px-6 py-2.5 rounded-2xl bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-extrabold shadow-sm">
-              Play Again <span class="opacity-80 font-mono-type text-xs ml-1">[Enter]</span>
-            </button>
-            <button id="btnBackMenu" type="button" class="touch-btn px-5 py-2.5 rounded-2xl bg-[var(--content)] border border-[var(--border)] text-sm font-bold text-[var(--foreground)]">
-              Change Mode
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Subtle floating level banner -->
-      <div id="levelBanner" class="pointer-events-none hidden absolute top-3 left-1/2 -translate-x-1/2 z-10 px-4 py-1.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-xs sm:text-sm font-extrabold shadow-md">
-        Level 2 — Breezy!
-      </div>
-    </section>
-
-    <!-- Tactile On-Screen Keyboard -->
-    <section id="keyboardSection" class="w-full rounded-2xl bg-[var(--card)] border border-[var(--border)] p-2.5 sm:p-3.5">
-      <div class="flex items-center justify-between gap-2 mb-2 px-1">
-        <span id="kbHintText" class="text-xs text-[var(--muted-foreground)] font-medium">
-          Press any highlighted key • <span class="font-mono-type">Esc</span> clears lock or pauses
-        </span>
-        <span id="fingerHint" class="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--muted-foreground)]"></span>
-      </div>
-      <div id="keyboardRows" class="flex flex-col gap-1.5 items-center w-full"></div>
-    </section>
-
-  </main>
-
-  <script>
-    (() => {
-      // ============================================================
-      //  WORD BANKS & DRILLS
-      // ============================================================
-      const PACK_ORDER = ["animals", "space", "food", "gaming", "funny", "code"];
-      const PACK_META = {
-        animals: { emoji: "🐾", label: "Animals" },
-        space:   { emoji: "🚀", label: "Space" },
-        food:    { emoji: "🍕", label: "Food" },
-        gaming:  { emoji: "🎮", label: "Gaming" },
-        funny:   { emoji: "😂", label: "Funny" },
-        code:    { emoji: "💻", label: "Code" }
-      };
-
-      const WORD_PACKS = {
-        animals: [
-          "otter","panda","koala","tiger","zebra","dolphin","penguin","alpaca","fox","wolf",
-          "rabbit","turtle","falcon","parrot","sparrow","toucan","cheetah","jaguar","badger","beaver",
-          "squirrel","hedgehog","hamster","giraffe","gorilla","meerkat","narwhal","octopus","peacock","robin",
-          "salmon","seal","shrew","stork","swan","walrus","wombat","capybara","flamingo","firefly",
-          "puffin","lemur","gecko","iguana","mantis","beetle","bison","crane","eagle","finch"
-        ],
-        space: [
-          "comet","orbit","lunar","solar","nova","star","mars","venus","earth","pluto",
-          "saturn","uranus","neptune","jupiter","mercury","galaxy","nebula","cosmos","meteor","pulsar",
-          "quasar","rocket","shuttle","crater","eclipse","aurora","gravity","beacon","module","launch",
-          "planet","rings","apollo","voyager","horizon","capsule","stardust","zenith","photon","signal",
-          "sector","vector","drift","lander","probe","asteroid","telescope","stellar","rover","zen"
-        ],
-        food: [
-          "mango","ramen","pizza","waffle","taco","sushi","pasta","cookie","donut","bagel",
-          "muffin","pretzel","gelato","sorbet","matcha","chai","samosa","biryani","paneer","idli",
-          "dosa","laddoo","curry","naan","noodle","panini","burrito","crepe","scone","truffle",
-          "berry","peach","melon","guava","lychee","cocoa","honey","butter","ginger","pepper",
-          "saffron","basil","mint","tofu","olives","almond","cashew","churro","falafel","hummus"
-        ],
-        gaming: [
-          "pixel","quest","combo","shield","portal","dragon","wizard","knight","archer","goblin",
-          "potion","trophy","level","bonus","turbo","sprint","dodge","parry","arena","guild",
-          "spawn","loot","blade","crown","magic","mana","armor","castle","dungeon","beacon",
-          "joystick","arcade","score","streak","avatar","hero","boss","craft","miner","ranger",
-          "shadow","spark","valor","relic","rune","scroll","speed","boost","victory","replay"
-        ],
-        funny: [
-          "wiggle","giggle","boop","bonkers","zoomies","wobbly","pickle","noodle","snuggle","quack",
-          "pajamas","bubbles","fidget","squeegee","blip","bloop","bamboozle","doodle","kazoo","waffle",
-          "goofy","silly","zippy","dizzy","fizzy","fuzzy","jazzy","snooze","tickle","tumble",
-          "mumbo","jumbo","gobble","snicker","chuckle","sprout","bouncing","fluffy","chunky","wiggly",
-          "whoops","yodel","honk","bonk","zap","zany","quirky","peculiar","plonk","squish"
-        ],
-        code: [
-          "const","async","await","return","export","import","filter","reduce","splice","canvas",
-          "window","event","string","number","boolean","object","array","class","switch","break",
-          "while","yield","typeof","promise","stream","buffer","render","sprite","vector","delta",
-          "frame","module","docker","branch","commit","schema","deploy","script","router","worker",
-          "lambda","socket","cookie","header","status","method","server","client","syntax","debug"
-        ]
-      };
-
-      const SPRINT_SENTENCES = {
-        animals: {
-          30: [
-            "a sleepy red panda curls inside a leafy branch while cheerful otters slide down the sunny riverbank",
-            "two curious penguins waddle past shiny pebbles before diving happily into the sparkling blue water",
-            "a clever fox trots lightly across the quiet trail as tiny fireflies blink above the tall grass"
-          ],
-          60: [
-            "early in the morning a bright toucan calls across the canopy while a gentle capybara naps beside the warm pond. nearby a group of playful dolphins leaps through clear silver waves chasing sparkling trails of sunlight toward the distant shore.",
-            "out on the breezy hillside curious alpacas graze calmly under drifting clouds. a quick squirrel bounces between mossy stones gathering acorns while robins sing soft melodies from every branch of the old oak tree."
-          ]
-        },
-        space: {
-          30: [
-            "a bright silver comet arcs past saturn rings while the quiet spacecraft glides through starlight",
-            "astronauts watch the glowing blue earth rise slowly above the dusty lunar horizon in total silence",
-            "tiny golden signals pulse steadily across the galaxy carrying stories from a distant rocky moon"
-          ],
-          60: [
-            "floating softly inside the sunlit observation dome you watch neon ribbons of aurora shimmer along the curve of the planet. beyond the glass millions of steady stars drift across a deep velvet sky while the rocket cruises calmly into its next orbit.",
-            "mission control tracks the bright voyager probe as it sails past swirling dust clouds and icy moons. every clean pulse of radio data arrives like a postcard from the farthest corner of the quiet cosmos."
-          ]
-        },
-        food: {
-          30: [
-            "warm crispy samosas pair beautifully with spiced ginger chai on a cool breezy afternoon",
-            "fresh mango slices melt beside creamy gelato while crunchy waffles cool on the sunlit table",
-            "steam rises from a cozy bowl of garlic ramen topped with soft noodles green onions and sesame"
-          ],
-          60: [
-            "down at the bustling corner market the sweet smell of toasted cinnamon buns mixes with fresh basil and warm crusty bread. neighbors gather around wooden tables sharing golden dosas steaming cups of masala chai and plates of bright ripe fruit.",
-            "baking slowly on a quiet weekend fills the whole kitchen with comfort and joy. melt a little butter brush it lightly over warm garlic naan and serve it alongside fragrant biryani topped with toasted cashews and mint."
-          ]
-        },
-        gaming: {
-          30: [
-            "dodge the spinning laser shield dash through the glowing portal and grab the golden bonus trophy",
-            "your clever wizard casts a bright spark spell to unlock the secret treasure room before the timer ends",
-            "chain three clean combos across the pixel arena to charge your turbo boost and beat your best score"
-          ],
-          60: [
-            "deep inside the mossy stone castle a brave knight and a quick archer team up to clear the final dungeon stage. every well-timed parry builds their combo meter until the glowing crown drops into the chest with a bright fanfare of confetti.",
-            "respawning at the sunlit village beacon gives your guild one more chance to beat the soaring sky dragon. gather your health potions sharpen your speed boots and sprint across the floating bridge before the portal closes."
-          ]
-        },
-        funny: {
-          30: [
-            "a wobbly duck wearing striped pajamas just did the zoomies around three giant bouncy pickles",
-            "never trust a cheeky goblin holding a loud kazoo and a suspiciously shiny basket of jelly beans",
-            "my sleepy cat gave a gentle boop to a fluffy potato then immediately tumbled off the cozy sofa"
-          ],
-          60: [
-            "on tuesday morning a remarkably serious penguin accidentally wore mismatched yellow mittens to the bubble blowing championship. nobody stopped giggling for twenty minutes especially when the referee honked a tiny rubber horn and awarded him two giant waffles.",
-            "whenever someone yells bamboozle inside the treehouse three giggling squirrels immediately start juggling marshmallows. it makes zero sense of course yet it keeps the entire neighborhood wonderfully silly and smiling all afternoon."
-          ]
-        },
-        code: {
-          30: [
-            "clean functions stay short easy to read and simple to test whenever new features arrive",
-            "async requests return steady streams of data while clean state updates keep the screen responsive",
-            "commit small working changes early write clear variable names and always check the edge cases first"
-          ],
-          60: [
-            "great software grows from calm habits like naming variables clearly breaking large modules into small helpers and keeping every function focused on one concrete task. when errors happen read the exact stack trace calmly and fix the root cause rather than guessing.",
-            "modern web apps feel effortless when smooth animation loops clean event listeners and minimal layout shifts work together in harmony. measure before optimizing keep dependencies light and ship tidy code that your future self will gladly read."
-          ]
-        }
-      };
-
-      const DRILL_LESSONS = {
-        homerow: {
-          label: "Home Row",
-          desc: "Master a s d f j k l ;",
-          words: ["asdf","jkl;","sad","lad","dad","fad","ask","all","fall","flask","glass","salad","glad","half","dash","flash","shall","jagged","alfalfa","dallas","asks","lads","fads","adds","hall","jacks","salsa"]
-        },
-        toprow: {
-          label: "Home + Top",
-          desc: "Add q w e r t y u i o p",
-          words: ["type","write","quiet","flower","power","river","spark","light","tower","fruit","outer","write","smile","proud","sweet","pretty","poetry","ripple","willow","guitar","quartz","yellow","people","turtle"]
-        },
-        bottomrow: {
-          label: "Full Letters",
-          desc: "Add z x c v b n m",
-          words: ["jazz","cozy","bloom","haven","dream","breeze","magic","brave","music","climb","vivid","sunny","cabin","grove","match","cloud","prism","zebra","mixer","noble","charm","bliss","zenith","marble"]
-        },
-        symbols: {
-          label: "Numbers & Mix",
-          desc: "Add digits and ; , . ?",
-          words: ["hi!","ok.","2026","100%","yes!","42;","sum=9","a+b","go!","win.","top 5","7:30","3,2,1","fun?","day 1","step 8","99.9","wow!"]
-        }
-      };
-
-      // Keyboard layout with finger zones (0..7)
-      // 0: L pinky, 1: L ring, 2: L middle, 3: L index, 4: R index, 5: R middle, 6: R ring, 7: R pinky
-      const FINGER_NAMES = [
-        "Left Pinky", "Left Ring", "Left Middle", "Left Index",
-        "Right Index", "Right Middle", "Right Ring", "Right Pinky"
-      ];
-      const FINGER_COLORS = [
-        "#f472b6", "#fb923c", "#facc15", "#34d399",
-        "#38bdf8", "#818cf8", "#fb923c", "#f472b6"
-      ];
-      const KB_ROWS = [
-        [
-          { k: "1", f: 0 }, { k: "2", f: 1 }, { k: "3", f: 2 }, { k: "4", f: 3 }, { k: "5", f: 3 },
-          { k: "6", f: 4 }, { k: "7", f: 4 }, { k: "8", f: 5 }, { k: "9", f: 6 }, { k: "0", f: 7 },
-          { k: "-", f: 7 }, { k: "=", f: 7 }
-        ],
-        [
-          { k: "q", f: 0 }, { k: "w", f: 1 }, { k: "e", f: 2 }, { k: "r", f: 3 }, { k: "t", f: 3 },
-          { k: "y", f: 4 }, { k: "u", f: 4 }, { k: "i", f: 5 }, { k: "o", f: 6 }, { k: "p", f: 7 },
-          { k: "[", f: 7 }, { k: "]", f: 7 }
-        ],
-        [
-          { k: "a", f: 0, home: true }, { k: "s", f: 1, home: true }, { k: "d", f: 2, home: true }, { k: "f", f: 3, home: true, bump: true }, { k: "g", f: 3 },
-          { k: "h", f: 4 }, { k: "j", f: 4, home: true, bump: true }, { k: "k", f: 5, home: true }, { k: "l", f: 6, home: true }, { k: ";", f: 7, home: true },
-          { k: "'", f: 7 }
-        ],
-        [
-          { k: "z", f: 0 }, { k: "x", f: 1 }, { k: "c", f: 2 }, { k: "v", f: 3 }, { k: "b", f: 3 },
-          { k: "n", f: 4 }, { k: "m", f: 4 }, { k: ",", f: 5 }, { k: ".", f: 6 }, { k: "/", f: 7 }
-        ],
-        [
-          { k: " ", label: "space", wide: true, f: -1 }
-        ]
-      ];
-      const CHAR_TO_FINGER = {};
-      KB_ROWS.forEach(row => row.forEach(item => { CHAR_TO_FINGER[item.k] = item.f; }));
-
-      // Joyful balloon palettes (light & dark compatible, warm sunlit arcade colors)
-      const BALLOON_PALETTES = [
-        { fill: "#FF7E6B", shade: "#E35D4B", text: "#FFFFFF", rim: "#FFB3A7" }, // Coral
-        { fill: "#38BDF8", shade: "#0284C7", text: "#FFFFFF", rim: "#BAE6FD" }, // Sky
-        { fill: "#34D399", shade: "#059669", text: "#052E16", rim: "#A7F3D0" }, // Mint
-        { fill: "#FBBF24", shade: "#D97706", text: "#451A03", rim: "#FDE68A" }, // Sunny
-        { fill: "#FB923C", shade: "#EA580C", text: "#FFFFFF", rim: "#FED7AA" }, // Tangerine
-        { fill: "#F472B6", shade: "#DB2777", text: "#FFFFFF", rim: "#FBCFE8" }  // Blossom
-      ];
-      const GOLD_PALETTE = { fill: "#FACC15", shade: "#CA8A04", text: "#422006", rim: "#FEF08A" };
-      const FREEZE_PALETTE = { fill: "#67E8F9", shade: "#0891B2", text: "#083344", rim: "#CFFAFE" };
-      const HEART_PALETTE = { fill: "#FB7185", shade: "#BE123C", text: "#FFFFFF", rim: "#FFE4E6" };
-
-      // ============================================================
-      //  AUDIO ENGINE (Pentatonic Marimba + Joyful SFX)
-      // ============================================================
-      let audioCtx = null;
-      let soundMode = 1; // 1 = melodic, 0 = mute
-      // C major pentatonic frequencies spanning 2 octaves
-      const PENTATONIC = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.50];
-
-      function ensureAudio() {
-        if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
-          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        }
-        if (audioCtx && audioCtx.state === "suspended") {
-          audioCtx.resume().catch(() => {});
-        }
-      }
-
-      function playTone(freq, duration = 0.09, type = "triangle", gainPeak = 0.09, delay = 0) {
-        if (!soundMode || !audioCtx) return;
-        const now = audioCtx.currentTime + delay;
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, now);
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.012);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(now);
-        osc.stop(now + duration + 0.02);
-      }
-
-      function sfxKeyHit(combo) {
-        ensureAudio();
-        const idx = Math.min(PENTATONIC.length - 1, Math.max(0, combo % PENTATONIC.length));
-        playTone(PENTATONIC[idx], 0.085, "triangle", 0.08);
-      }
-
-      function sfxMiss() {
-        ensureAudio();
-        playTone(155, 0.09, "sine", 0.07);
-        playTone(138, 0.11, "sine", 0.05, 0.025);
-      }
-
-      function sfxPop(kind = "normal") {
-        ensureAudio();
-        if (kind === "gold") {
-          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, 0.16, "triangle", 0.09, i * 0.045));
-        } else if (kind === "freeze") {
-          [880, 783.99, 659.25, 523.25].forEach((f, i) => playTone(f, 0.18, "sine", 0.07, i * 0.04));
-        } else if (kind === "heart") {
-          [440, 554.37, 659.25, 880].forEach((f, i) => playTone(f, 0.18, "sine", 0.08, i * 0.05));
-        } else {
-          playTone(523.25, 0.07, "sine", 0.07);
-          playTone(783.99, 0.12, "triangle", 0.08, 0.035);
-        }
-      }
-
-      function sfxLevelUp() {
-        ensureAudio();
-        [392, 523.25, 659.25, 783.99].forEach((f, i) => playTone(f, 0.2, "triangle", 0.09, i * 0.06));
-      }
-
-      function sfxHeartLost() {
-        ensureAudio();
-        playTone(246.94, 0.14, "sine", 0.08);
-        playTone(196, 0.2, "sine", 0.07, 0.08);
-      }
-
-      function sfxVictory() {
-        ensureAudio();
-        const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
-        const times = [0, 0.08, 0.16, 0.26, 0.38, 0.48];
-        notes.forEach((f, i) => playTone(f, 0.22, "triangle", 0.09, times[i]));
-      }
-
-      // ============================================================
-      //  PERSISTENT HIGH SCORES
-      // ============================================================
-      const STORAGE_KEY = "keyjoy_best_v1";
-      let bestScores = { arcade: 0, sprint: 0, drill: 0 };
-      try {
-        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-        if (saved && typeof saved === "object") bestScores = { ...bestScores, ...saved };
-      } catch (_) {}
-      function saveBest() {
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(bestScores)); } catch (_) {}
-      }
-
-      // ============================================================
-      //  DOM REFERENCES
-      // ============================================================
-      const el = id => document.getElementById(id);
-      const canvas = el("gameCanvas");
-      const ctx = canvas.getContext("2d");
-      const arcadeStage = el("arcadeStage");
-      const textStage = el("textStage");
-      const startOverlay = el("startOverlay");
-      const pauseOverlay = el("pauseOverlay");
-      const resultOverlay = el("resultOverlay");
-      const overlayEmoji = el("overlayEmoji");
-      const overlayTitle = el("overlayTitle");
-      const overlayDesc = el("overlayDesc");
-      const overlayOptions = el("overlayOptions");
-      const overlayTips = el("overlayTips");
-      const levelBanner = el("levelBanner");
-      const keyboardSection = el("keyboardSection");
-      const keyboardRows = el("keyboardRows");
-      const fingerHint = el("fingerHint");
-      const kbHintText = el("kbHintText");
-      const wordRibbon = el("wordRibbon");
-      const arcadeBufferPill = el("arcadeBufferPill");
-      const arcadeBufferText = el("arcadeBufferText");
-      const freezeChip = el("freezeChip");
-      const mobileInput = el("mobileInput");
-
-      // ============================================================
-      //  GAME STATE
-      // ============================================================
-      let mode = "arcade"; // 'arcade' | 'sprint' | 'drill'
-      let status = "menu"; // 'menu' | 'playing' | 'paused' | 'result'
-      let arcadePack = "animals"; // 'animals' | 'space' | 'food' | 'gaming' | 'funny' | 'code'
-      let sprintDuration = 30;  // 30 | 60
-      let drillLesson = "homerow"; // 'homerow' | 'toprow' | 'bottomrow' | 'symbols'
-      let showKeyboard = true;
-
-      // Common metrics
-      let score = 0;
-      let combo = 0;
-      let maxCombo = 0;
-      let correctChars = 0;
-      let totalTyped = 0;
-      let wordsCompleted = 0;
-      let startTimeMs = 0;
-      let pauseAccumMs = 0;
-      let pausedAtMs = 0;
-      let keyStats = {}; // char -> { hit, miss }
-
-      // Arcade state
-      let lives = 5;
-      const maxLives = 5;
-      let level = 1;
-      let balloons = [];
-      let particles = [];
-      let floatingTexts = [];
-      let clouds = [];
-      let lockedBalloonId = null;
-      let arcadeBuffer = "";
-      let spawnTimer = 0;
-      let nextBalloonId = 1;
-      let freezeTimer = 0;
-      let lastLevelAnnounced = 1;
-      let screenShake = 0;
-      let bannerTimer = 0;
-
-      // Text modes (Sprint & Drill)
-      let targetText = "";
-      let typedText = "";
-      let sprintTimeLeft = 30;
-      let textTimerId = null;
-
-      // Canvas dims
-      let cw = 800;
-      let ch = 360;
-      let dpr = Math.min(2, window.devicePixelRatio || 1);
-      let isLightTheme = false;
-      let rafId = null;
-      let lastFrameMs = 0;
-
-      // ============================================================
-      //  THEME SYNC
-      // ============================================================
-      function readTheme() {
-        const root = document.documentElement;
-        if (root.classList.contains("light")) {
-          isLightTheme = true;
-          return;
-        }
-        if (root.classList.contains("dark")) {
-          isLightTheme = false;
-          return;
-        }
-        // Fallback: inspect computed background luminance
-        const bg = getComputedStyle(document.body).backgroundColor || "";
-        const m = bg.match(/\d+/g);
-        if (m && m.length >= 3) {
-          const lum = 0.299 * +m[0] + 0.587 * +m[1] + 0.114 * +m[2];
-          isLightTheme = lum > 135;
-        } else {
-          isLightTheme = false;
-        }
-      }
-      readTheme();
-      window.addEventListener("themechange", () => {
-        readTheme();
-        if (mode === "arcade") drawArcade(0);
+  function buildKb() {
+    el("kb").innerHTML = "";
+    ROWS.forEach(r => {
+      const d = document.createElement("div"); d.className = "krow";
+      [...r].forEach(ch => {
+        const k = document.createElement("div");
+        k.className = "key" + (ch === " " ? " wide" : "");
+        k.textContent = ch === " " ? "space" : ch;
+        k.onpointerdown = () => onChar(ch);
+        keys[ch] = k; d.appendChild(k);
       });
+      el("kb").appendChild(d);
+    });
+  }
 
-      // ============================================================
-      //  BUILD ON-SCREEN KEYBOARD
-      // ============================================================
-      const keyElements = {};
-      function buildKeyboard() {
-        keyboardRows.innerHTML = "";
-        KB_ROWS.forEach((row, rIdx) => {
-          const rowDiv = document.createElement("div");
-          rowDiv.className = "flex items-center justify-center gap-1 sm:gap-1.5 w-full";
-          row.forEach(item => {
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.dataset.key = item.k;
-            const baseWidth = item.wide
-              ? "w-44 sm:w-64 h-8 sm:h-9"
-              : "w-7 sm:w-10 h-8 sm:h-9";
-            btn.className = `keycap relative rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] font-mono-type text-xs sm:text-sm font-bold flex items-center justify-center cursor-pointer ${baseWidth}`;
-            btn.textContent = item.label || item.k;
+  function highlightKeys() {
+    Object.values(keys).forEach(k => k.classList.remove("target"));
+    if (!running) return;
+    const next = mode === "arcade"
+      ? (lockId ? [balloons.find(b => b.id === lockId)?.w[buf.length]] : balloons.slice(0, 3).map(b => b.w[0]))
+      : [targetText[typedText.length]];
+    next.filter(Boolean).forEach(c => keys[c.toLowerCase()]?.classList.add("target"));
+  }
 
-            if (item.bump) {
-              const bump = document.createElement("span");
-              bump.className = "absolute bottom-1 w-2.5 h-0.5 rounded-full bg-[var(--muted-foreground)] opacity-60";
-              btn.appendChild(bump);
-            }
-            if (item.f >= 0) {
-              const dot = document.createElement("span");
-              dot.className = "finger-dot absolute top-1 right-1 hidden sm:block";
-              dot.style.backgroundColor = FINGER_COLORS[item.f];
-              dot.style.opacity = "0";
-              dot.dataset.fingerDot = "1";
-              btn.appendChild(dot);
-            }
+  function flashKey(ch, ok) {
+    const k = keys[ch.toLowerCase()]; if (!k) return;
+    k.classList.add("down", ok ? "target" : "bad");
+    setTimeout(() => { k.classList.remove("down", "bad"); highlightKeys(); }, 120);
+  }
 
-            btn.addEventListener("pointerdown", e => {
-              e.preventDefault();
-              handleVirtualKey(item.k);
-            });
-            keyElements[item.k] = btn;
-            rowDiv.appendChild(btn);
-          });
-          // Slight natural keyboard stagger
-          if (rIdx === 1) rowDiv.style.paddingLeft = "10px";
-          if (rIdx === 2) rowDiv.style.paddingLeft = "20px";
-          if (rIdx === 3) rowDiv.style.paddingLeft = "30px";
-          keyboardRows.appendChild(rowDiv);
-        });
+  function hud() {
+    const mins = t0 ? Math.max(0.01, (performance.now() - t0) / 60000) : 0;
+    el("sWpm").textContent = mins ? Math.round((hits / 5) / mins) : 0;
+    el("sAcc").textContent = total ? Math.round((hits / total) * 100) + "%" : "100%";
+    el("sCombo").textContent = combo + "x";
+    el("sExtraLbl").textContent = mode === "arcade" ? "SCORE" : "TIME";
+    el("sExtra").textContent = mode === "arcade" ? score : Math.ceil(sprintLeft) + "s";
+    el("sHearts").textContent = mode === "arcade" ? "❤️".repeat(lives) + "🤍".repeat(5 - lives) : "";
+    el("btnPack").textContent = PACKS[pack].label;
+  }
+
+  function start() {
+    clearInterval(timerId);
+    running = true; score = 0; combo = 0; lives = 5; hits = 0; total = 0; t0 = performance.now();
+    balloons = []; parts = []; lockId = null; buf = ""; spawnT = 0.2; typedText = ""; sprintLeft = 30;
+    el("ov").classList.add("hide");
+    if (mode === "arcade") {
+      spawn(); spawn();
+    } else {
+      targetText = PACKS[pack].text; t0 = 0; renderRibbon();
+      timerId = setInterval(() => {
+        if (!running || !t0) return;
+        sprintLeft = Math.max(0, 30 - (performance.now() - t0) / 1000);
+        hud();
+        if (sprintLeft <= 0) end("Time's Up!");
+      }, 100);
+    }
+    hud(); highlightKeys();
+  }
+
+  function end(title) {
+    running = false; clearInterval(timerId);
+    el("ovTitle").textContent = title;
+    el("ovDesc").textContent = `WPM: ${el("sWpm").textContent}  •  Accuracy: ${el("sAcc").textContent}  •  ${mode === "arcade" ? "Score: " + score : "Great flow!"}`;
+    el("btnPlay").textContent = "Play Again [Enter]";
+    el("ov").classList.remove("hide");
+    beep(523, 0.12); setTimeout(() => beep(784, 0.16), 90);
+    highlightKeys();
+  }
+
+  function spawn() {
+    const w = PACKS[pack].words[Math.floor(Math.random() * PACKS[pack].words.length)];
+    const rx = Math.max(38, w.length * 5.5 + 20);
+    balloons.push({ id: Math.random(), w, x: rx + Math.random() * (cv.width - rx * 2), y: cv.height + 30, rx, spd: 32 + Math.random() * 14 + score * 0.015, col: PAL[Math.floor(Math.random() * PAL.length)] });
+  }
+
+  function burst(x, y, col) {
+    for (let i = 0; i < 16; i++) {
+      const a = Math.random() * Math.PI * 2, s = 60 + Math.random() * 140;
+      parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 40, col: i % 2 ? col : "#fde047", life: 0.7 });
+    }
+  }
+
+  function renderRibbon() {
+    el("ribbon").innerHTML = [...targetText].map((c, i) => {
+      if (i < typedText.length) return `<span style="color:${typedText[i] === c ? "var(--ok)" : "var(--err);text-decoration:underline"}">${c}</span>`;
+      if (i === typedText.length) return `<span style="border-bottom:3px solid var(--pri);font-weight:700">${c}</span>`;
+      return `<span style="color:var(--mut)">${c}</span>`;
+    }).join("");
+  }
+
+  function onChar(ch) {
+    if (!running) return;
+    if (mode === "sprint") {
+      if (!t0) t0 = performance.now();
+      total++;
+      const ok = ch === targetText[typedText.length];
+      if (ok) { hits++; combo++; beep(NOTES[combo % NOTES.length]); } else { combo = 0; beep(150, 0.08, "sine"); }
+      typedText += ch; flashKey(ch, ok); renderRibbon(); hud(); highlightKeys();
+      if (typedText.length >= targetText.length) end("Finished Early!");
+      return;
+    }
+    if (!/^[a-z]$/i.test(ch)) return;
+    const c = ch.toLowerCase(); total++;
+    let b = lockId ? balloons.find(x => x.id === lockId) : balloons.filter(x => x.w[0] === c).sort((a, d) => a.y - d.y)[0];
+    if (b && b.w[buf.length] === c) {
+      lockId = b.id; buf += c; hits++; combo++;
+      flashKey(c, true); beep(NOTES[combo % NOTES.length]);
+      if (buf.length >= b.w.length) {
+        score += b.w.length * 15; burst(b.x, b.y, b.col); beep(784, 0.12);
+        balloons = balloons.filter(x => x.id !== b.id); lockId = null; buf = "";
       }
+    } else {
+      combo = 0; flashKey(c, false); beep(150, 0.08, "sine");
+    }
+    hud(); highlightKeys();
+  }
 
-      const SHIFT_TO_BASE = { "!": "1", "@": "2", "#": "3", "$": "4", "%": "5", "^": "6", "&": "7", "*": "8", "(": "9", ")": "0", "_": "-", "+": "=", ":": ";", "\"": "'", "<": ",", ">": ".", "?": "/", "{": "[", "}": "]" };
-      function normalizeKey(ch) {
-        if (!ch) return "";
-        if (SHIFT_TO_BASE[ch]) return SHIFT_TO_BASE[ch];
-        return ch.toLowerCase();
-      }
-
-      function flashKey(ch, isGood = true) {
-        const k = normalizeKey(ch);
-        const btn = keyElements[k];
-        if (!btn) return;
-        btn.classList.add("pressed");
-        if (!isGood) {
-          btn.style.backgroundColor = "var(--error)";
-          btn.style.color = "#fff";
-          btn.style.borderColor = "var(--error)";
-        } else {
-          btn.style.backgroundColor = "var(--primary)";
-          btn.style.color = "var(--primary-foreground)";
-          btn.style.borderColor = "var(--primary)";
-        }
-        clearTimeout(btn._flashT);
-        btn._flashT = setTimeout(() => {
-          btn.classList.remove("pressed");
-          btn.style.backgroundColor = "";
-          btn.style.color = "";
-          btn.style.borderColor = "";
-          updateTargetKeyHighlights();
-        }, 125);
-      }
-
-      function getNextExpectedChars() {
-        if (status !== "playing") return [];
-        if (mode === "arcade") {
-          if (lockedBalloonId !== null) {
-            const b = balloons.find(x => x.id === lockedBalloonId);
-            if (b && arcadeBuffer.length < b.word.length) {
-              return [b.word[arcadeBuffer.length]];
-            }
-          }
-          // Highlight starting letters of top 3 closest balloons
-          const sorted = [...balloons].sort((a, b) => a.y - b.y);
-          return [...new Set(sorted.slice(0, 3).map(b => b.word[0]))];
-        } else {
-          if (typedText.length < targetText.length) {
-            return [targetText[typedText.length]];
-          }
-        }
-        return [];
-      }
-
-      function updateTargetKeyHighlights() {
-        const rawTargets = getNextExpectedChars();
-        const targets = rawTargets.map(normalizeKey);
-        const showDots = mode === "drill";
-        Object.entries(keyElements).forEach(([k, btn]) => {
-          const isPrimaryTarget = targets.length > 0 && k === targets[0];
-          const isSecondaryTarget = targets.length > 1 && targets.includes(k);
-          btn.classList.toggle("target", isPrimaryTarget);
-          if (!btn.classList.contains("pressed")) {
-            if (isPrimaryTarget) {
-              btn.style.backgroundColor = "var(--primary)";
-              btn.style.color = "var(--primary-foreground)";
-              btn.style.borderColor = "var(--primary)";
-            } else if (isSecondaryTarget) {
-              btn.style.backgroundColor = "var(--card)";
-              btn.style.color = "var(--primary)";
-              btn.style.borderColor = "var(--primary)";
-            } else {
-              btn.style.backgroundColor = "";
-              btn.style.color = "";
-              btn.style.borderColor = "";
-            }
-          }
-          const dot = btn.querySelector("[data-finger-dot]");
-          if (dot) {
-            dot.style.opacity = (showDots || isPrimaryTarget) ? "0.9" : "0";
-          }
-        });
-
-        // Update finger guide badge
-        if (rawTargets.length > 0 && status === "playing") {
-          const raw = rawTargets[0];
-          const ch = targets[0];
-          const isShifted = Boolean(SHIFT_TO_BASE[raw]);
-          const f = CHAR_TO_FINGER[ch];
-          if (f >= 0) {
-            const label = isShifted ? `Shift + ${ch.toUpperCase()} (${raw})` : (ch === " " ? "Space" : ch.toUpperCase());
-            fingerHint.innerHTML = `<span class="inline-block w-2.5 h-2.5 rounded-full" style="background:${FINGER_COLORS[f]}"></span><span>${FINGER_NAMES[f]} (${label})</span>`;
-          } else if (ch === " ") {
-            fingerHint.textContent = "Thumbs (Space)";
-          } else {
-            fingerHint.textContent = "";
-          }
-        } else {
-          fingerHint.textContent = mode === "drill" ? "Rest fingers on F & J bumps" : "";
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (cv.width !== cv.clientWidth) { cv.width = cv.clientWidth; cv.height = 320; }
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    if (running && mode === "arcade") {
+      spawnT -= dt;
+      if (spawnT <= 0 && balloons.length < 6) { spawn(); spawnT = 1.6; }
+      for (let i = balloons.length - 1; i >= 0; i--) {
+        const b = balloons[i]; b.y -= b.spd * dt;
+        if (b.y < -25) {
+          if (lockId === b.id) { lockId = null; buf = ""; }
+          balloons.splice(i, 1); lives--; combo = 0; beep(180, 0.14, "sine"); hud(); highlightKeys();
+          if (lives <= 0) { end("Sky Show Complete!"); break; }
         }
       }
-
-      // ============================================================
-      //  STATS HELPERS
-      // ============================================================
-      function recordKeyStat(ch, ok) {
-        const k = ch === " " ? "Space" : ch.toLowerCase();
-        if (!keyStats[k]) keyStats[k] = { hit: 0, miss: 0 };
-        if (ok) keyStats[k].hit++;
-        else keyStats[k].miss++;
-      }
-
-      function getElapsedMinutes() {
-        if (!startTimeMs) return 0;
-        const now = status === "paused" ? pausedAtMs : performance.now();
-        const ms = Math.max(250, now - startTimeMs - pauseAccumMs);
-        return ms / 60000;
-      }
-
-      function computeWpm() {
-        const mins = getElapsedMinutes();
-        if (mins <= 0 || correctChars === 0) return 0;
-        return Math.round((correctChars / 5) / mins);
-      }
-
-      function computeAcc() {
-        if (totalTyped === 0) return 100;
-        return Math.round((correctChars / totalTyped) * 100);
-      }
-
-      function updateHud() {
-        el("statWpm").textContent = computeWpm();
-        el("statAcc").textContent = `${computeAcc()}%`;
-        el("statCombo").textContent = `${combo}x`;
-        el("statScore").textContent = score;
-        el("statLevel").textContent = level;
-        el("statTimer").textContent = `${Math.max(0, Math.ceil(sprintTimeLeft))}s`;
-        el("statBest").textContent = bestScores[mode] || 0;
-
-        // Hearts
-        const hd = el("heartsDisplay");
-        if (mode === "arcade") {
-          hd.classList.remove("hidden");
-          let html = "";
-          for (let i = 0; i < maxLives; i++) {
-            html += `<span class="transition-transform ${i < lives ? 'opacity-100 scale-100' : 'opacity-25 scale-90'}">${i < lives ? "❤️" : "🤍"}</span>`;
-          }
-          hd.innerHTML = html;
-        } else {
-          hd.classList.add("hidden");
-        }
-      }
-
-      // ============================================================
-      //  OVERLAY & MODE UI
-      // ============================================================
-      function updateModeTabs() {
-        document.querySelectorAll(".mode-tab").forEach(btn => {
-          const active = btn.dataset.mode === mode;
-          btn.className = `mode-tab px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
-            active
-              ? "bg-[var(--primary)] text-[var(--primary-foreground)] shadow-sm"
-              : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-          }`;
-        });
-      }
-
-      function updateThemeBadge() {
-        const btn = el("btnThemeCycle");
-        if (!btn) return;
-        const meta = PACK_META[arcadePack] || PACK_META.animals;
-        btn.textContent = `${meta.emoji} ${meta.label}`;
-        btn.classList.toggle("hidden", mode === "drill");
-      }
-
-      function renderOverlayOptions() {
-        overlayOptions.innerHTML = "";
-        updateThemeBadge();
-        let choices = [];
-        let activeVal = "";
-        let onPick = () => {};
-
-        if (mode === "arcade") {
-          overlayEmoji.textContent = "🎈";
-          overlayTitle.textContent = "Pop the Sky Balloons!";
-          overlayDesc.textContent = "Pick a word theme and pop rising balloons with crisp, clean typography and melodic chimes.";
-          overlayTips.classList.remove("hidden");
-          choices = PACK_ORDER.map(k => ({ v: k, l: `${PACK_META[k].emoji} ${PACK_META[k].label}` }));
-          activeVal = arcadePack;
-          onPick = v => { arcadePack = v; renderOverlayOptions(); };
-        } else if (mode === "sprint") {
-          overlayEmoji.textContent = "⚡";
-          overlayTitle.textContent = "Flow Sprint";
-          overlayDesc.textContent = "Ride a clean, smooth ribbon of themed sentences against the clock. Stay relaxed and find your cadence.";
-          overlayTips.classList.add("hidden");
-          choices = [
-            { v: 30, l: "30 Seconds" },
-            { v: 60, l: "60 Seconds" }
-          ];
-          activeVal = sprintDuration;
-          onPick = v => { sprintDuration = v; renderOverlayOptions(); };
-        } else {
-          overlayEmoji.textContent = "🎹";
-          overlayTitle.textContent = "Home Row Party";
-          overlayDesc.textContent = "Build effortless finger memory with color-coded finger guides and instant melodic feedback on every key.";
-          overlayTips.classList.add("hidden");
-          choices = Object.entries(DRILL_LESSONS).map(([k, d]) => ({ v: k, l: d.label }));
-          activeVal = drillLesson;
-          onPick = v => { drillLesson = v; renderOverlayOptions(); };
-        }
-
-        const primaryRow = document.createElement("div");
-        primaryRow.className = "flex flex-wrap items-center justify-center gap-1.5 w-full";
-        choices.forEach(c => {
-          const b = document.createElement("button");
-          b.type = "button";
-          const isAct = c.v === activeVal;
-          b.className = `touch-btn px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-colors ${
-            isAct
-              ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]"
-              : "bg-[var(--content)] text-[var(--foreground)] border-[var(--border)] hover:opacity-90"
-          }`;
-          b.textContent = c.l;
-          b.addEventListener("click", () => onPick(c.v));
-          primaryRow.appendChild(b);
-        });
-        overlayOptions.appendChild(primaryRow);
-
-        // Second clean row in Sprint mode for choosing the sentence theme
-        if (mode === "sprint") {
-          const packRow = document.createElement("div");
-          packRow.className = "flex flex-wrap items-center justify-center gap-1.5 w-full mt-1.5";
-          PACK_ORDER.forEach(k => {
-            const b = document.createElement("button");
-            b.type = "button";
-            const isAct = k === arcadePack;
-            b.className = `touch-btn px-3 py-1 rounded-lg text-xs font-semibold border transition-colors ${
-              isAct
-                ? "bg-[var(--card)] text-[var(--primary)] border-[var(--primary)]"
-                : "bg-[var(--content)] text-[var(--muted-foreground)] border-[var(--card-border)] hover:text-[var(--foreground)]"
-            }`;
-            b.textContent = `${PACK_META[k].emoji} ${PACK_META[k].label}`;
-            b.addEventListener("click", () => { arcadePack = k; renderOverlayOptions(); });
-            packRow.appendChild(b);
-          });
-          overlayOptions.appendChild(packRow);
-        }
-      }
-
-      function switchMode(newMode) {
-        stopTimers();
-        mode = newMode;
-        status = "menu";
-        updateModeTabs();
-
-        arcadeStage.classList.toggle("hidden", mode !== "arcade");
-        textStage.classList.toggle("hidden", mode === "arcade");
-        el("hudExtraScore").classList.toggle("hidden", mode !== "arcade");
-        el("hudLevelWrap").classList.toggle("hidden", mode !== "arcade");
-        el("hudTimerWrap").classList.toggle("hidden", mode !== "sprint");
-        el("hudTimerWrap").classList.toggle("flex", mode === "sprint");
-        el("btnPause").classList.add("hidden");
-        pauseOverlay.classList.add("hidden");
-        resultOverlay.classList.add("hidden");
-        startOverlay.classList.remove("hidden");
-        levelBanner.classList.add("hidden");
-        freezeChip.classList.add("hidden");
-        arcadeBufferPill.style.opacity = "0";
-
-        renderOverlayOptions();
-        resetMetrics();
-        updateHud();
-        updateTargetKeyHighlights();
-
-        if (mode === "arcade") {
-          resizeCanvas();
-          initClouds();
-          drawArcade(0);
-        }
-      }
-
-      function resetMetrics() {
-        score = 0;
-        combo = 0;
-        maxCombo = 0;
-        correctChars = 0;
-        totalTyped = 0;
-        wordsCompleted = 0;
-        startTimeMs = 0;
-        pauseAccumMs = 0;
-        pausedAtMs = 0;
-        keyStats = {};
-        lives = maxLives;
-        level = 1;
-        lastLevelAnnounced = 1;
-        balloons = [];
-        particles = [];
-        floatingTexts = [];
-        lockedBalloonId = null;
-        arcadeBuffer = "";
-        spawnTimer = 0.25;
-        freezeTimer = 0;
-        typedText = "";
-        targetText = "";
-        sprintTimeLeft = sprintDuration;
-        bannerTimer = 0;
-        screenShake = 0;
-        updateBufferPill();
-      }
-
-      function stopTimers() {
-        if (textTimerId) {
-          clearInterval(textTimerId);
-          textTimerId = null;
-        }
-      }
-
-      // ============================================================
-      //  START / PAUSE / FINISH
-      // ============================================================
-      function startGame() {
-        ensureAudio();
-        stopTimers();
-        resetMetrics();
-        status = "playing";
-        startTimeMs = performance.now();
-
-        startOverlay.classList.add("hidden");
-        pauseOverlay.classList.add("hidden");
-        resultOverlay.classList.add("hidden");
-        el("btnPause").classList.remove("hidden");
-        el("pauseIcon").textContent = "⏸";
-
-        if (mode === "arcade") {
-          resizeCanvas();
-          if (clouds.length === 0) initClouds();
-          spawnBalloon(true);
-          spawnBalloon(false);
-          lastFrameMs = performance.now();
-          if (!rafId) rafId = requestAnimationFrame(loopArcade);
-        } else if (mode === "sprint") {
-          const meta = PACK_META[arcadePack] || PACK_META.animals;
-          el("drillSubtitle").textContent = `Flow Sprint • ${meta.emoji} ${meta.label} • ${sprintDuration}s`;
-          const packSentences = SPRINT_SENTENCES[arcadePack] || SPRINT_SENTENCES.animals;
-          const pool = packSentences[sprintDuration] || packSentences[30];
-          targetText = pool[Math.floor(Math.random() * pool.length)];
-          typedText = "";
-          sprintTimeLeft = sprintDuration;
-          startTimeMs = 0; // Start timer on first keystroke for fair WPM
-          renderTextRibbon();
-          textTimerId = setInterval(() => {
-            if (status !== "playing" || !startTimeMs) return;
-            const elapsed = (performance.now() - startTimeMs - pauseAccumMs) / 1000;
-            sprintTimeLeft = Math.max(0, sprintDuration - elapsed);
-            el("textProgressBar").style.width = `${Math.min(100, (elapsed / sprintDuration) * 100)}%`;
-            updateHud();
-            if (sprintTimeLeft <= 0) finishRound("Time's Up! Awesome Flow!");
-          }, 100);
-        } else {
-          const lesson = DRILL_LESSONS[drillLesson];
-          el("drillSubtitle").textContent = `Home Row Party • ${lesson.label} (${lesson.desc})`;
-          const picked = [];
-          for (let i = 0; i < 14; i++) {
-            picked.push(lesson.words[Math.floor(Math.random() * lesson.words.length)]);
-          }
-          targetText = picked.join(" ");
-          typedText = "";
-          startTimeMs = 0;
-          el("textProgressBar").style.width = "0%";
-          renderTextRibbon();
-        }
-
-        updateHud();
-        updateTargetKeyHighlights();
-      }
-
-      function togglePause() {
-        if (status === "playing") {
-          status = "paused";
-          pausedAtMs = performance.now();
-          pauseOverlay.classList.remove("hidden");
-          el("pauseIcon").textContent = "▶";
-        } else if (status === "paused") {
-          status = "playing";
-          pauseAccumMs += performance.now() - pausedAtMs;
-          lastFrameMs = performance.now();
-          pauseOverlay.classList.add("hidden");
-          el("pauseIcon").textContent = "⏸";
-          if (mode === "arcade" && !rafId) rafId = requestAnimationFrame(loopArcade);
-        }
-        updateTargetKeyHighlights();
-      }
-
-      function finishRound(headline) {
-        stopTimers();
-        status = "result";
-        el("btnPause").classList.add("hidden");
-        arcadeBufferPill.style.opacity = "0";
-        freezeChip.classList.add("hidden");
-        levelBanner.classList.add("hidden");
-
-        const wpm = computeWpm();
-        const acc = computeAcc();
-        const metricVal = mode === "arcade" ? score : wpm;
-        const isBest = metricVal > (bestScores[mode] || 0) && metricVal > 0;
-        if (isBest) {
-          bestScores[mode] = metricVal;
-          saveBest();
-        }
-
-        let stars = 1;
-        if (acc >= 92 && (wpm >= 25 || score >= 300)) stars = 2;
-        if (acc >= 96 && (wpm >= 42 || score >= 750)) stars = 3;
-        if (mode === "drill" && acc >= 97) stars = 3;
-
-        el("resStars").textContent = "⭐".repeat(stars) + "☆".repeat(3 - stars);
-        el("resTitle").textContent = headline || (stars === 3 ? "Pure Typing Joy!" : "Lovely Run!");
-        el("resSub").classList.toggle("hidden", !isBest);
-        el("resWpm").textContent = wpm;
-        el("resAcc").textContent = `${acc}%`;
-        el("resCombo").textContent = `${maxCombo}x`;
-        if (mode === "arcade") {
-          el("resFourthLabel").textContent = "Score";
-          el("resFourth").textContent = score;
-        } else {
-          el("resFourthLabel").textContent = "Words";
-          el("resFourth").textContent = wordsCompleted;
-        }
-
-        // Tricky keys summary
-        const trickyWrap = el("trickyKeysWrap");
-        trickyWrap.innerHTML = "";
-        const missed = Object.entries(keyStats)
-          .filter(([, s]) => s.miss > 0)
-          .sort((a, b) => b[1].miss - a[1].miss)
-          .slice(0, 5);
-        if (missed.length === 0) {
-          trickyWrap.innerHTML = `<span class="px-3 py-1 rounded-full bg-[var(--content)] border border-[var(--border)] font-bold text-[var(--success)]">✨ Flawless fingers — zero slips!</span>`;
-        } else {
-          const lbl = document.createElement("span");
-          lbl.className = "text-[var(--muted-foreground)] font-semibold mr-1";
-          lbl.textContent = "Warm up next:";
-          trickyWrap.appendChild(lbl);
-          missed.forEach(([k, s]) => {
-            const chip = document.createElement("span");
-            chip.className = "px-2.5 py-0.5 rounded-lg bg-[var(--content)] border border-[var(--border)] font-mono-type font-bold text-[var(--foreground)]";
-            chip.textContent = `${k} (${s.miss})`;
-            trickyWrap.appendChild(chip);
-          });
-        }
-
-        resultOverlay.classList.remove("hidden");
-        updateHud();
-        updateTargetKeyHighlights();
-        sfxVictory();
-
-        // Celebratory confetti on canvas if in arcade
-        if (mode === "arcade") {
-          spawnConfettiBurst(cw * 0.3, ch * 0.45, 36);
-          spawnConfettiBurst(cw * 0.7, ch * 0.45, 36);
-        }
-      }
-
-      // ============================================================
-      //  ARCADE: SKY POP CANVAS ENGINE
-      // ============================================================
-      function resizeCanvas() {
-        const rect = arcadeStage.getBoundingClientRect();
-        cw = Math.max(300, Math.floor(rect.width));
-        ch = Math.max(300, Math.floor(rect.height));
-        dpr = Math.min(2, window.devicePixelRatio || 1);
-        canvas.width = Math.floor(cw * dpr);
-        canvas.height = Math.floor(ch * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      }
-
-      const resizeObs = new ResizeObserver(() => {
-        if (mode === "arcade") {
-          resizeCanvas();
-          if (status !== "playing") drawArcade(0);
-        }
-      });
-      resizeObs.observe(arcadeStage);
-
-      function initClouds() {
-        clouds = [];
-        for (let i = 0; i < 6; i++) {
-          clouds.push({
-            x: Math.random() * cw,
-            y: 35 + Math.random() * (ch - 90),
-            r: 22 + Math.random() * 24,
-            speed: 8 + Math.random() * 10,
-            alpha: 0.25 + Math.random() * 0.22
-          });
-        }
-      }
-
-      function pickWordForArcade() {
-        const bank = WORD_PACKS[arcadePack];
-        const used = new Set(balloons.map(b => b.word));
-        for (let tries = 0; tries < 20; tries++) {
-          const w = bank[Math.floor(Math.random() * bank.length)];
-          if (!used.has(w)) return w;
-        }
-        return bank[Math.floor(Math.random() * bank.length)];
-      }
-
-      function spawnBalloon(nearMiddle = false) {
-        const word = pickWordForArcade();
-        const roll = Math.random();
-        let kind = "normal";
-        let pal = BALLOON_PALETTES[Math.floor(Math.random() * BALLOON_PALETTES.length)];
-        if (!nearMiddle && roll < 0.09) {
-          kind = "gold"; pal = GOLD_PALETTE;
-        } else if (!nearMiddle && roll < 0.16) {
-          kind = "freeze"; pal = FREEZE_PALETTE;
-        } else if (!nearMiddle && lives < maxLives && roll < 0.21) {
-          kind = "heart"; pal = HEART_PALETTE;
-        }
-
-        ctx.font = "600 16px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-        const tw = ctx.measureText(word).width;
-        const rx = Math.max(42, tw * 0.56 + 24);
-        const ry = 26;
-
-        // Pick non-overlapping x
-        let x = rx + 14 + Math.random() * Math.max(10, cw - rx * 2 - 28);
-        for (let attempt = 0; attempt < 8; attempt++) {
-          const candidate = rx + 14 + Math.random() * Math.max(10, cw - rx * 2 - 28);
-          const overlap = balloons.some(b => Math.abs(b.x - candidate) < (b.rx + rx) * 0.72 && Math.abs(b.y - (ch + ry)) < 75);
-          if (!overlap) { x = candidate; break; }
-        }
-
-        const speedBase = 28 + (level - 1) * 6.5;
-        const speedJitter = Math.random() * 11;
-        const speedMul = kind === "gold" ? 1.15 : 1;
-
-        balloons.push({
-          id: nextBalloonId++,
-          word,
-          kind,
-          pal,
-          x,
-          y: nearMiddle ? ch * (0.68 + Math.random() * 0.14) : ch + ry + 18,
-          rx,
-          ry,
-          speed: (speedBase + speedJitter) * speedMul,
-          swayPhase: Math.random() * Math.PI * 2,
-          swayAmp: 6 + Math.random() * 7,
-          scale: 0.7,
-          targetScale: 1
-        });
-      }
-
-      function spawnConfettiBurst(x, y, count = 20, palette = null) {
-        const colors = palette
-          ? [palette.fill, palette.rim, "#FFFFFF", "#FDE047"]
-          : ["#FF7E6B", "#38BDF8", "#34D399", "#FBBF24", "#FB923C", "#F472B6"];
-        for (let i = 0; i < count; i++) {
-          const angle = Math.random() * Math.PI * 2;
-          const speed = 75 + Math.random() * 210;
-          particles.push({
-            x, y,
-            vx: Math.cos(angle) * speed,
-            vy: Math.sin(angle) * speed - 65,
-            size: 4 + Math.random() * 5,
-            color: colors[i % colors.length],
-            rot: Math.random() * Math.PI,
-            vrot: (Math.random() - 0.5) * 11,
-            life: 0.6 + Math.random() * 0.45,
-            maxLife: 1.05,
-            shape: i % 3 === 0 ? "circle" : "rect"
-          });
-        }
-      }
-
-      function spawnFloatText(x, y, text, color) {
-        floatingTexts.push({ x, y, text, color, life: 0.9, maxLife: 0.9 });
-      }
-
-      function showLevelBanner(lvl) {
-        const labels = ["", "Sunny!", "Breezy!", "Peppy!", "Soaring!", "Sparkling!", "Turbo Joy!", "Cloud Nine!"];
-        const tag = labels[lvl] || "Legend!";
-        levelBanner.textContent = `Level ${lvl} — ${tag}`;
-        levelBanner.classList.remove("hidden");
-        bannerTimer = 2.2;
-      }
-
-      function updateBufferPill() {
-        if (mode === "arcade" && arcadeBuffer.length > 0 && status === "playing") {
-          arcadeBufferPill.style.opacity = "1";
-          arcadeBufferText.textContent = arcadeBuffer;
-        } else {
-          arcadeBufferPill.style.opacity = "0";
-        }
-      }
-
-      function popBalloon(b) {
-        const idx = balloons.findIndex(x => x.id === b.id);
-        if (idx >= 0) balloons.splice(idx, 1);
-
-        wordsCompleted++;
-        const mul = b.kind === "gold" ? 2 : 1;
-        const comboBonus = Math.min(5, Math.floor(combo / 8));
-        const pts = (b.word.length * 15 + comboBonus * 10) * mul;
-        score += pts;
-
-        let popupText = `+${pts}`;
-        if (b.kind === "gold") {
-          popupText = `★ +${pts}`;
-          spawnConfettiBurst(b.x, b.y, 34, GOLD_PALETTE);
-        } else if (b.kind === "freeze") {
-          freezeTimer = 5.5;
-          freezeChip.classList.remove("hidden");
-          popupText = `❄ Slow-Mo!`;
-          spawnConfettiBurst(b.x, b.y, 24, FREEZE_PALETTE);
-        } else if (b.kind === "heart") {
-          if (lives < maxLives) lives++;
-          popupText = `♥ +1 Life`;
-          spawnConfettiBurst(b.x, b.y, 24, HEART_PALETTE);
-        } else {
-          spawnConfettiBurst(b.x, b.y, 20, b.pal);
-        }
-
-        spawnFloatText(b.x, b.y - 6, popupText, b.kind === "gold" ? "#CA8A04" : (isLightTheme ? "#0F172A" : "#F8FAFC"));
-        if (combo > 0 && combo % 15 === 0) {
-          spawnFloatText(b.x, b.y - 30, `COMBO ${combo}x!`, "#F97316");
-          screenShake = 4;
-        }
-
-        sfxPop(b.kind);
-        lockedBalloonId = null;
-        arcadeBuffer = "";
-        updateBufferPill();
-
-        // Level up every 6 popped balloons
-        const newLevel = 1 + Math.floor(wordsCompleted / 6);
-        if (newLevel > lastLevelAnnounced) {
-          level = newLevel;
-          lastLevelAnnounced = newLevel;
-          showLevelBanner(level);
-          sfxLevelUp();
-        }
-        updateHud();
-        updateTargetKeyHighlights();
-      }
-
-      function handleArcadeChar(ch) {
-        if (!/^[a-zA-Z0-9;',.\-=/+!?%]$/.test(ch)) return;
-        const c = ch.toLowerCase();
-        totalTyped++;
-
-        // Try continuing locked balloon
-        if (lockedBalloonId !== null) {
-          const b = balloons.find(x => x.id === lockedBalloonId);
-          if (b && b.word[arcadeBuffer.length]?.toLowerCase() === c) {
-            correctChars++;
-            combo++;
-            maxCombo = Math.max(maxCombo, combo);
-            arcadeBuffer += b.word[arcadeBuffer.length];
-            b.scale = 1.12;
-            recordKeyStat(c, true);
-            flashKey(c, true);
-            sfxKeyHit(combo);
-            updateBufferPill();
-            if (arcadeBuffer.length >= b.word.length) {
-              popBalloon(b);
-            } else {
-              updateHud();
-              updateTargetKeyHighlights();
-            }
-            return;
-          } else {
-            // Miss on locked balloon
-            combo = 0;
-            recordKeyStat(b ? b.word[arcadeBuffer.length] : c, false);
-            flashKey(c, false);
-            sfxMiss();
-            if (b) b.x += (Math.random() > 0.5 ? 4 : -4);
-            updateHud();
-            return;
-          }
-        }
-
-        // Not locked yet: pick highest (lowest y) matching balloon
-        const matches = balloons
-          .filter(b => b.word[0]?.toLowerCase() === c)
-          .sort((a, b) => a.y - b.y);
-        if (matches.length > 0) {
-          const b = matches[0];
-          lockedBalloonId = b.id;
-          arcadeBuffer = b.word[0];
-          correctChars++;
-          combo++;
-          maxCombo = Math.max(maxCombo, combo);
-          b.scale = 1.14;
-          recordKeyStat(c, true);
-          flashKey(c, true);
-          sfxKeyHit(combo);
-          updateBufferPill();
-          if (arcadeBuffer.length >= b.word.length) {
-            popBalloon(b);
-          } else {
-            updateHud();
-            updateTargetKeyHighlights();
-          }
-        } else {
-          combo = 0;
-          recordKeyStat(c, false);
-          flashKey(c, false);
-          sfxMiss();
-          updateHud();
-        }
-      }
-
-      function loopArcade(now) {
-        if (mode !== "arcade") { rafId = null; return; }
-        const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameMs) / 1000));
-        lastFrameMs = now;
-
-        if (status === "playing") {
-          updateArcade(dt);
-        } else {
-          // Gently animate floating particles & clouds even on overlays
-          updateAmbient(dt);
-        }
-        drawArcade(dt);
-        rafId = requestAnimationFrame(loopArcade);
-      }
-
-      function updateAmbient(dt) {
-        clouds.forEach(c => {
-          c.x += c.speed * dt;
-          if (c.x - c.r * 2 > cw) c.x = -c.r * 2;
-        });
-        for (let i = particles.length - 1; i >= 0; i--) {
-          const p = particles[i];
-          p.x += p.vx * dt;
-          p.y += p.vy * dt;
-          p.vy += 320 * dt;
-          p.rot += p.vrot * dt;
-          p.life -= dt;
-          if (p.life <= 0) particles.splice(i, 1);
-        }
-        for (let i = floatingTexts.length - 1; i >= 0; i--) {
-          const f = floatingTexts[i];
-          f.y -= 36 * dt;
-          f.life -= dt;
-          if (f.life <= 0) floatingTexts.splice(i, 1);
-        }
-      }
-
-      function updateArcade(dt) {
-        updateAmbient(dt);
-
-        if (bannerTimer > 0) {
-          bannerTimer -= dt;
-          if (bannerTimer <= 0) levelBanner.classList.add("hidden");
-        }
-        if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 18);
-
-        if (freezeTimer > 0) {
-          freezeTimer -= dt;
-          if (freezeTimer <= 0) freezeChip.classList.add("hidden");
-        }
-        const slowFactor = freezeTimer > 0 ? 0.38 : 1;
-
-        // Spawn rhythm scales playfully with level
-        const maxOnScreen = Math.min(8, 3 + Math.floor(level * 0.75));
-        spawnTimer -= dt * slowFactor;
-        if (spawnTimer <= 0 && balloons.length < maxOnScreen) {
-          spawnBalloon(false);
-          spawnTimer = Math.max(1.05, 2.5 - (level - 1) * 0.19);
-        }
-
-        // Move balloons upward
-        const escapeY = -12;
-        for (let i = balloons.length - 1; i >= 0; i--) {
-          const b = balloons[i];
-          b.y -= b.speed * slowFactor * dt;
-          b.swayPhase += dt * 1.9 * slowFactor;
-          b.scale += (b.targetScale - b.scale) * Math.min(1, dt * 12);
-
-          if (b.y + b.ry < escapeY) {
-            // Balloon drifted away past the clouds
-            if (lockedBalloonId === b.id) {
-              lockedBalloonId = null;
-              arcadeBuffer = "";
-              updateBufferPill();
-            }
-            balloons.splice(i, 1);
-            lives--;
-            combo = 0;
-            screenShake = 5;
-            spawnFloatText(b.x, 34, "poof! -1 ♥", "#F43F5E");
-            sfxHeartLost();
-            updateHud();
-            updateTargetKeyHighlights();
-            if (lives <= 0) {
-              finishRound("What a Sky Show!");
-              return;
-            }
-          }
-        }
-        updateHud();
-      }
-
-      function drawArcade() {
-        ctx.save();
-        if (screenShake > 0.2) {
-          ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
-        }
-
-        // Warm sky gradient adapting to Light vs Dark theme
-        const grad = ctx.createLinearGradient(0, 0, 0, ch);
-        if (isLightTheme) {
-          grad.addColorStop(0, "#D8F0FF");
-          grad.addColorStop(0.65, "#EFF8FF");
-          grad.addColorStop(1, "#FFF6E6");
-        } else {
-          grad.addColorStop(0, "#0F2537");
-          grad.addColorStop(0.65, "#162E42");
-          grad.addColorStop(1, "#223447");
-        }
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, cw, ch);
-
-        // Soft breeze frost wash during Freeze power-up
-        if (freezeTimer > 0) {
-          ctx.fillStyle = isLightTheme ? "rgba(103, 232, 249, 0.16)" : "rgba(56, 189, 248, 0.12)";
-          ctx.fillRect(0, 0, cw, ch);
-        }
-
-        // Soft drifting clouds (or warm twilight orbs in dark theme)
-        clouds.forEach(c => {
-          ctx.fillStyle = isLightTheme
-            ? `rgba(255, 255, 255, ${c.alpha + 0.35})`
-            : `rgba(186, 230, 253, ${c.alpha * 0.26})`;
-          ctx.beginPath();
-          ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
-          ctx.arc(c.x + c.r * 0.85, c.y + 4, c.r * 0.72, 0, Math.PI * 2);
-          ctx.arc(c.x - c.r * 0.75, c.y + 6, c.r * 0.62, 0, Math.PI * 2);
-          ctx.fill();
-        });
-
-        // Subtle dashed top sky-line
-        ctx.strokeStyle = isLightTheme ? "rgba(15, 23, 42, 0.12)" : "rgba(255, 255, 255, 0.12)";
-        ctx.lineWidth = 1.5;
-        ctx.setLineDash([6, 6]);
-        ctx.beginPath();
-        ctx.moveTo(0, 12);
-        ctx.lineTo(cw, 12);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        // Draw Balloons (back to front so locked balloon sits on top)
-        const ordered = [...balloons].sort((a, b) => (a.id === lockedBalloonId ? 1 : b.id === lockedBalloonId ? -1 : 0));
-        ordered.forEach(b => drawBalloon(b));
-
-        // Draw confetti particles
-        particles.forEach(p => {
-          const alpha = Math.max(0, Math.min(1, p.life / p.maxLife));
-          ctx.save();
-          ctx.globalAlpha = alpha;
-          ctx.translate(p.x, p.y);
-          ctx.rotate(p.rot);
-          ctx.fillStyle = p.color;
-          if (p.shape === "circle") {
-            ctx.beginPath();
-            ctx.arc(0, 0, p.size * 0.55, 0, Math.PI * 2);
-            ctx.fill();
-          } else {
-            ctx.fillRect(-p.size / 2, -p.size * 0.35, p.size, p.size * 0.7);
-          }
-          ctx.restore();
-        });
-
-        // Draw floating score popups
-        floatingTexts.forEach(f => {
-          const alpha = Math.max(0, Math.min(1, f.life / f.maxLife));
-          ctx.save();
-          ctx.globalAlpha = alpha;
-          ctx.font = "800 15px ui-rounded, system-ui, sans-serif";
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillStyle = f.color;
-          ctx.fillText(f.text, f.x, f.y);
-          ctx.restore();
-        });
-
-        ctx.restore();
-      }
-
-      function drawBalloon(b) {
-        const bx = b.x + Math.sin(b.swayPhase) * b.swayAmp;
-        const by = b.y;
-        const isLocked = b.id === lockedBalloonId;
-
-        ctx.save();
-        ctx.translate(bx, by);
-        ctx.scale(b.scale, b.scale);
-
-        // Gently swaying string
-        ctx.strokeStyle = isLightTheme ? "rgba(51, 65, 85, 0.38)" : "rgba(226, 232, 240, 0.38)";
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(0, b.ry + 4);
-        ctx.quadraticCurveTo(Math.sin(b.swayPhase * 1.3) * 8, b.ry + 20, -Math.sin(b.swayPhase) * 5, b.ry + 38);
-        ctx.stroke();
-
-        // Locked highlight halo
-        if (isLocked) {
-          ctx.strokeStyle = b.pal.fill;
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.ellipse(0, 0, b.rx + 6, b.ry + 6, 0, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-
-        // Balloon shadow
-        ctx.fillStyle = "rgba(0,0,0,0.12)";
-        ctx.beginPath();
-        ctx.ellipse(2, 4, b.rx, b.ry, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Balloon knot
-        ctx.fillStyle = b.pal.shade;
-        ctx.beginPath();
-        ctx.moveTo(-5, b.ry - 1);
-        ctx.lineTo(5, b.ry - 1);
-        ctx.lineTo(0, b.ry + 7);
-        ctx.closePath();
-        ctx.fill();
-
-        // Balloon body gradient
-        const bg = ctx.createRadialGradient(-b.rx * 0.32, -b.ry * 0.38, 4, 0, 0, b.rx * 1.15);
-        bg.addColorStop(0, b.pal.rim);
-        bg.addColorStop(0.55, b.pal.fill);
-        bg.addColorStop(1, b.pal.shade);
-        ctx.fillStyle = bg;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, b.rx, b.ry, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Cute shine spot
-        ctx.fillStyle = "rgba(255,255,255,0.42)";
-        ctx.beginPath();
-        ctx.ellipse(-b.rx * 0.55, -b.ry * 0.35, b.rx * 0.16, b.ry * 0.24, -0.5, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Power-up badge above balloon
-        if (b.kind !== "normal") {
-          ctx.font = "14px system-ui, sans-serif";
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          const icon = b.kind === "gold" ? "⭐" : b.kind === "freeze" ? "❄" : "♥";
-          ctx.fillText(icon, 0, -b.ry - 11);
-        }
-
-        // Crisp word rendering with typed-prefix dimming/check
-        ctx.font = "600 16px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-        ctx.textAlign = "left";
-        ctx.textBaseline = "middle";
-        const fullW = ctx.measureText(b.word).width;
-        let curX = -fullW / 2;
-        const matchedLen = isLocked ? arcadeBuffer.length : 0;
-
-        for (let i = 0; i < b.word.length; i++) {
-          const ch = b.word[i];
-          const cwChar = ctx.measureText(ch).width;
-          if (i < matchedLen) {
-            ctx.fillStyle = b.pal.text === "#FFFFFF" ? "rgba(255,255,255,0.42)" : "rgba(0,0,0,0.3)";
-          } else {
-            ctx.fillStyle = b.pal.text;
-          }
-          ctx.fillText(ch, curX, 0.5);
-          curX += cwChar;
-        }
-
-        ctx.restore();
-      }
-
-      // ============================================================
-      //  SPRINT & HOME ROW: TEXT RIBBON ENGINE
-      // ============================================================
-      function renderTextRibbon() {
-        wordRibbon.innerHTML = "";
-        const words = targetText.split(" ");
-        let charIdx = 0;
-
-        words.forEach((word, wIdx) => {
-          const wordSpan = document.createElement("span");
-          wordSpan.className = "inline-flex whitespace-nowrap";
-
-          for (let i = 0; i < word.length; i++) {
-            const ch = word[i];
-            const span = document.createElement("span");
-            span.textContent = ch;
-            const t = typedText[charIdx];
-            if (charIdx < typedText.length) {
-              if (t === ch) {
-                span.style.color = "var(--success)";
-              } else {
-                span.style.color = "var(--error)";
-                span.style.textDecoration = "underline";
-              }
-            } else if (charIdx === typedText.length) {
-              span.style.color = "var(--foreground)";
-              span.style.borderBottom = "3px solid var(--primary)";
-              span.classList.add("font-extrabold");
-            } else {
-              span.style.color = "var(--muted-foreground)";
-              span.style.opacity = "0.72";
-            }
-            wordSpan.appendChild(span);
-            charIdx++;
-          }
-          wordRibbon.appendChild(wordSpan);
-
-          // Space between words
-          if (wIdx < words.length - 1) {
-            const sp = document.createElement("span");
-            sp.innerHTML = "&nbsp;";
-            if (charIdx < typedText.length && typedText[charIdx] !== " ") {
-              sp.style.backgroundColor = "var(--error)";
-              sp.style.borderRadius = "3px";
-              sp.style.opacity = "0.45";
-            } else if (charIdx === typedText.length) {
-              sp.style.borderBottom = "3px solid var(--primary)";
-              sp.style.minWidth = "0.45em";
-            }
-            wordRibbon.appendChild(sp);
-            charIdx++;
-          }
-        });
-
-        const streakPill = el("streakPill");
-        if (combo >= 12) {
-          streakPill.classList.remove("hidden");
-          streakPill.textContent = combo >= 30 ? `🔥 Unstoppable ${combo}x!` : `✨ Smooth streak ${combo}x!`;
-        } else {
-          streakPill.classList.add("hidden");
-        }
-      }
-
-      function handleTextChar(ch) {
-        if (typedText.length >= targetText.length) return;
-        if (!startTimeMs) startTimeMs = performance.now();
-
-        const expected = targetText[typedText.length];
-        totalTyped++;
-        const ok = ch === expected;
-
-        if (ok) {
-          correctChars++;
-          combo++;
-          maxCombo = Math.max(maxCombo, combo);
-          typedText += ch;
-          recordKeyStat(expected, true);
-          flashKey(ch, true);
-          sfxKeyHit(combo);
-          if (expected === " ") wordsCompleted++;
-        } else {
-          combo = 0;
-          recordKeyStat(expected, false);
-          flashKey(ch, false);
-          sfxMiss();
-          // Allow advancing so players notice underlined typo naturally, can Backspace to fix
-          typedText += ch;
-        }
-
-        if (mode === "drill") {
-          const pct = (typedText.length / targetText.length) * 100;
-          el("textProgressBar").style.width = `${pct}%`;
-        }
-
-        renderTextRibbon();
-        updateHud();
-        updateTargetKeyHighlights();
-
-        if (typedText.length >= targetText.length) {
-          wordsCompleted++;
-          finishRound(mode === "drill" ? "Home Row Complete!" : "Finished Early — Brilliant!");
-        }
-      }
-
-      function handleBackspace() {
-        if (mode === "arcade") {
-          if (arcadeBuffer.length > 0) {
-            arcadeBuffer = arcadeBuffer.slice(0, -1);
-            if (arcadeBuffer.length === 0) lockedBalloonId = null;
-            updateBufferPill();
-            updateTargetKeyHighlights();
-          }
-        } else {
-          if (typedText.length > 0) {
-            typedText = typedText.slice(0, -1);
-            renderTextRibbon();
-            updateTargetKeyHighlights();
-          }
-        }
-      }
-
-      // ============================================================
-      //  GLOBAL KEYBOARD & UI HANDLERS
-      // ============================================================
-      function handleVirtualKey(ch) {
-        if (status === "menu") {
-          startGame();
-          return;
-        }
-        if (status !== "playing") return;
-        if (mode === "arcade") handleArcadeChar(ch);
-        else handleTextChar(ch);
-      }
-
-      window.addEventListener("keydown", e => {
-        // Don't hijack browser combos
-        if (e.ctrlKey || e.metaKey || e.altKey) return;
-
-        if (e.key === "Escape") {
-          if (mode === "arcade" && status === "playing" && lockedBalloonId !== null) {
-            lockedBalloonId = null;
-            arcadeBuffer = "";
-            updateBufferPill();
-            updateTargetKeyHighlights();
-          } else if (status === "playing" || status === "paused") {
-            togglePause();
-          }
-          e.preventDefault();
-          return;
-        }
-
-        if (e.key === "Tab") {
-          if (status === "playing" || status === "result") {
-            e.preventDefault();
-            startGame();
-          }
-          return;
-        }
-
-        if (status === "menu" || status === "result") {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            startGame();
-          }
-          return;
-        }
-
-        if (status !== "playing") return;
-
-        if (e.key === "Backspace") {
-          e.preventDefault();
-          handleBackspace();
-          return;
-        }
-
-        if (e.key === " ") {
-          e.preventDefault();
-          if (mode !== "arcade") handleTextChar(" ");
-          return;
-        }
-
-        if (e.key.length === 1) {
-          e.preventDefault();
-          if (mode === "arcade") handleArcadeChar(e.key);
-          else handleTextChar(e.key);
-        }
-      });
-
-      // Touch users can tap stage to focus hidden input
-      textStage.addEventListener("click", () => {
-        if (window.innerWidth < 768) mobileInput.focus();
-      });
-      mobileInput.addEventListener("input", () => {
-        const val = mobileInput.value;
-        mobileInput.value = "";
-        if (status !== "playing") return;
-        for (const ch of val) {
-          if (mode === "arcade") handleArcadeChar(ch);
-          else handleTextChar(ch);
-        }
-      });
-
-      // Mode tabs
-      document.querySelectorAll(".mode-tab").forEach(btn => {
-        btn.addEventListener("click", () => switchMode(btn.dataset.mode));
-      });
-
-      // Buttons
-      el("btnStart").addEventListener("click", startGame);
-      el("btnPlayAgain").addEventListener("click", startGame);
-      el("btnBackMenu").addEventListener("click", () => switchMode(mode));
-      el("btnPause").addEventListener("click", togglePause);
-      el("btnResume").addEventListener("click", togglePause);
-      el("btnPauseMenu").addEventListener("click", () => switchMode(mode));
-      el("btnTextRestart").addEventListener("click", startGame);
-
-      el("btnSound").addEventListener("click", () => {
-        soundMode = soundMode ? 0 : 1;
-        el("soundIcon").textContent = soundMode ? "🔊" : "🔇";
-        el("soundLabel").textContent = soundMode ? "Melodic" : "Muted";
-        if (soundMode) sfxKeyHit(5);
-      });
-
-      el("btnThemeCycle").addEventListener("click", () => {
-        const idx = PACK_ORDER.indexOf(arcadePack);
-        arcadePack = PACK_ORDER[(idx + 1) % PACK_ORDER.length];
-        updateThemeBadge();
-        if (status === "menu") {
-          renderOverlayOptions();
-        } else if (mode === "sprint" && (status === "playing" || status === "result")) {
-          startGame();
-        } else if (mode === "arcade" && status === "playing") {
-          const meta = PACK_META[arcadePack];
-          spawnFloatText(cw / 2, ch * 0.22, `${meta.emoji} ${meta.label} words!`, isLightTheme ? "#0F172A" : "#F8FAFC");
-        }
-      });
-
-      el("btnKeyboardToggle").addEventListener("click", () => {
-        showKeyboard = !showKeyboard;
-        keyboardSection.classList.toggle("hidden", !showKeyboard);
-        if (mode === "arcade") {
-          setTimeout(() => { resizeCanvas(); drawArcade(0); }, 20);
-        }
-      });
-
-      // ============================================================
-      //  BOOT
-      // ============================================================
-      buildKeyboard();
-      switchMode("arcade");
-      // Kick off gentle ambient animation loop for drifting sky clouds
-      lastFrameMs = performance.now();
-      rafId = requestAnimationFrame(loopArcade);
-    })();
-  </script>
+    }
+    balloons.forEach(b => {
+      ctx.beginPath(); ctx.moveTo(b.x, b.y + 24); ctx.lineTo(b.x, b.y + 54); ctx.strokeStyle = "#94a3b8"; ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(b.x, b.y, b.rx, 24, 0, 0, Math.PI * 2); ctx.fillStyle = b.col; ctx.fill();
+      if (b.id === lockId) { ctx.lineWidth = 3; ctx.strokeStyle = "#fff"; ctx.stroke(); }
+      ctx.fillStyle = "#fff"; ctx.font = "600 15px system-ui,sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(b.w, b.x, b.y);
+    });
+    parts = parts.filter(p => (p.life -= dt) > 0);
+    parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; ctx.fillStyle = p.col; ctx.fillRect(p.x, p.y, 5, 5); });
+    requestAnimationFrame(loop);
+  }
+
+  function setMode(m) {
+    mode = m; running = false; clearInterval(timerId);
+    el("mArcade").classList.toggle("act", m === "arcade");
+    el("mSprint").classList.toggle("act", m === "sprint");
+    cv.style.display = m === "arcade" ? "block" : "none";
+    el("ribbon").style.display = m === "sprint" ? "block" : "none";
+    el("ovTitle").textContent = m === "arcade" ? "Pop the Sky Balloons!" : "Flow Sprint (30s)";
+    el("ovDesc").textContent = m === "arcade" ? "Type rising words to burst them into confetti." : "Type the themed sentence smoothly against the clock.";
+    el("ov").classList.remove("hide"); hud(); highlightKeys();
+  }
+
+  window.onkeydown = e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!running && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); start(); return; }
+    if (!running) return;
+    if (e.key === "Backspace") {
+      e.preventDefault();
+      if (mode === "arcade") { buf = buf.slice(0, -1); if (!buf) lockId = null; }
+      else { typedText = typedText.slice(0, -1); renderRibbon(); }
+      highlightKeys(); return;
+    }
+    if (e.key.length === 1) { e.preventDefault(); onChar(e.key); }
+  };
+
+  el("btnPlay").onclick = start;
+  el("mArcade").onclick = () => setMode("arcade");
+  el("mSprint").onclick = () => setMode("sprint");
+  el("btnPack").onclick = () => { pack = packKeys[(packKeys.indexOf(pack) + 1) % packKeys.length]; hud(); if (running && mode === "sprint") start(); };
+  el("btnSound").onclick = () => { sound = !sound; el("btnSound").textContent = sound ? "🔊" : "🔇"; };
+  buildKb(); hud(); requestAnimationFrame(loop);
+})();
+</script>
 </body>
 </html>
